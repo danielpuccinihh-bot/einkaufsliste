@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Einkaufsliste</title>
+<meta name="description" content="Einkaufsliste zum Abhaken fürs Handy, sortiert nach Supermarkt-Bereichen.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1210);--ink:light-dark(#2a1512,#fbeae5);--soft:light-dark(#75554f,#c9a69e);--line:light-dark(#f0dcd7,#402a26);--red:light-dark(#c22f1d,#a32717);--head:light-dark(#b02917,#ff9c87);--sun:#ffd34d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{position:sticky;top:0;z-index:2;background:var(--red);color:#fff;padding:14px 16px}
+header>div,main{max-width:1000px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-size:32px;line-height:1.05;font-weight:900;margin:0}
+#count{font-weight:700;white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:#0004;margin-top:10px;overflow:hidden}
+#fill{height:100%;width:0;background:var(--sun);transition:width .25s}
+main{padding:16px 16px 48px}
+form{display:flex;gap:8px}
+#neu{flex:1;height:48px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.btn{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+#list{columns:300px;column-gap:40px}
+section{break-inside:avoid;padding-top:22px}
+h2{font-size:20px;font-weight:900;color:var(--head);margin:0 0 4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+label{flex:1;display:flex;align-items:center;gap:14px;min-height:50px;cursor:pointer;overflow-wrap:anywhere}
+label input{appearance:none;flex:none;width:28px;height:28px;margin:0;border:2px solid var(--soft);border-radius:8px;display:grid;place-content:center;cursor:pointer}
+label input:checked{background:var(--red);border-color:var(--red)}
+label input:checked::after{content:"";width:8px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+input:checked+span{text-decoration:line-through;color:var(--soft)}
+.del{width:44px;height:44px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer}
+#reset{margin-top:28px;background:none;color:var(--head);border:2px solid var(--line)}
+</style>
+</head>
+<body>
+<header><div>
+<div class="top"><h1>Einkaufsliste</h1><span id="count" role="status"></span></div>
+<div class="bar"><div id="fill"></div></div>
+</div></header>
+<main>
+<form id="add"><input id="neu" maxlength="80" autocomplete="off" aria-label="Neuer Artikel" placeholder="Noch was vergessen?"><button class="btn">Dazu</button></form>
+<div id="list"></div>
+<button class="btn" id="reset" type="button">Alle Haken entfernen</button>
+</main>
+<script>
+{
+const DATA={
+"Obst & Gemüse":["Tomaten","Rucola","Grüner Salat","Blattspinat","Grüner Spargel","Aubergine","Zucchini","Paprika","Champignons","Zwiebeln","Kartoffeln","Petersilie","Bananen","Zitronen"],
+"Fleisch & Fisch":["Fleisch zum Grillen","Lachs"],
+"Kühlregal":["Mozzarella","Grillkäse","Kräuterbutter","Butter","Milch","Eier","Nudelsalat"],
+"Gläser, Konserven & Saucen":["Mais","Maiskölbchen","Silberzwiebeln","Gürkchen","Apfelmus","Nutella","Senf","Mayo"],
+"Backen, Brot & Getränke":["Mehl","Vanillezucker","Baguette","Fanta","Weitere Getränke"]};
+const KEY="einkaufsliste-v1",$=i=>document.getElementById(i);
+let s={done:[],own:[]},undo=null;
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.done)&&Array.isArray(o.own))s=o}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const all=()=>[...Object.values(DATA).flat(),...s.own];
+const stats=()=>{const a=all(),d=a.filter(x=>s.done.includes(x)).length;
+  $("count").textContent=d===a.length?"Alles im Wagen!":d+" von "+a.length;
+  $("fill").style.width=100*d/a.length+"%";
+  $("reset").textContent=undo?"Rückgängig":"Alle Haken entfernen"};
+const el=(t,p={})=>Object.assign(document.createElement(t),p);
+const draw=()=>{
+  const groups=Object.entries(DATA);if(s.own.length)groups.unshift(["Selbst ergänzt",s.own]);
+  $("list").replaceChildren(...groups.map(([name,items])=>{
+    const sec=el("section"),ul=el("ul");sec.append(el("h2",{textContent:name}),ul);
+    for(const x of items){
+      const li=el("li"),la=el("label"),c=el("input",{type:"checkbox",checked:s.done.includes(x)});
+      c.onchange=()=>{undo=null;s.done=s.done.filter(y=>y!==x);if(c.checked)s.done.push(x);save();stats()};
+      la.append(c,el("span",{textContent:x}));li.append(la);
+      if(items===s.own){const b=el("button",{type:"button",className:"del",textContent:"×"});b.setAttribute("aria-label",x+" löschen");
+        b.onclick=()=>{undo=null;s.own=s.own.filter(y=>y!==x);s.done=s.done.filter(y=>y!==x);save();draw()};li.append(b)}
+      ul.append(li)}
+    return sec}));
+  stats()};
+$("add").onsubmit=e=>{e.preventDefault();const v=$("neu").value.trim();
+  if(v&&!all().some(x=>x.toLowerCase()===v.toLowerCase())){s.own.push(v);save();draw()}
+  $("neu").value=""};
+$("reset").onclick=()=>{if(undo){s.done=undo;undo=null}else if(s.done.length){undo=s.done;s.done=[]}save();draw()};
+draw();
+}
+</script>
+</body>
+</html>
